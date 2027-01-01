@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Welcome to our home</title>
   <style>
-    :root { --wall: #f1f4f6; --ink: #17324a; --door: #1d6b43; --door-dark: #134d2f; --floor: #c9cfd2; }
+    :root { --wall: #a8232a; --ink: #fff6ea; --door: #1d6b43; --door-dark: #134d2f; --floor: #d8cdbf; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; min-height: 100svh; overflow-x: hidden; color: var(--ink);
            font: 18px/1.5 system-ui, sans-serif;
            /* The wall, and the floor the door stands on. */
-           background: linear-gradient(var(--wall) calc(100% - 12vh), #aeb7bc calc(100% - 12vh),
-                       #aeb7bc calc(100% - 12vh + 3px), var(--floor) calc(100% - 12vh + 3px)); }
+           background: linear-gradient(var(--wall) calc(100% - 12vh), #7d161c calc(100% - 12vh),
+                       #7d161c calc(100% - 12vh + 3px), var(--floor) calc(100% - 12vh + 3px)); }
     main { min-height: 100vh; min-height: 100svh; max-width: 1160px; margin: auto; padding: 0 40px;
            display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 48px; }
     #text { align-self: center; padding: 40px 0 calc(12vh + 24px); }
@@ -19,10 +19,10 @@
          font-size: clamp(42px, 6vw, 78px); line-height: 1.05; margin: 0 0 20px; }
     p { max-width: 34ch; margin: 0 0 28px; font-size: 20px; }
     a { color: inherit; }
-    :focus-visible { outline: 3px solid var(--door); outline-offset: 4px; }
-    .enter { display: inline-block; background: var(--door); color: #fff; text-decoration: none;
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+    .enter { display: inline-block; background: var(--ink); color: var(--door-dark); font-weight: 600; text-decoration: none;
              padding: 14px 26px; border-radius: 6px; font-size: 19px; }
-    .enter:hover { background: var(--door-dark); }
+    .enter:hover { background: #fff; }
 
     #rooms { margin-top: 44px; }
     h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
@@ -44,7 +44,7 @@
     #door { flex: none; display: block; position: relative;
             height: min(72vh, 640px); aspect-ratio: 1 / 2; perspective: 1400px;
             border: 14px solid #fff; border-bottom: 0; background: #0d1a25;
-            box-shadow: 0 0 0 1px #cfd6da, 0 10px 30px rgb(23 50 74 / 0.18); }
+            box-shadow: 0 10px 30px rgb(50 0 5 / 0.35); }
     #door > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     #leaf { position: absolute; inset: 0; background: var(--door); transform-origin: left;
             transform: rotateY(-38deg); transition: transform 0.6s ease;
@@ -105,7 +105,7 @@
       </a>
       <svg id="tree" viewBox="0 0 200 360" aria-hidden="true">
         <path d="M90 300h20v30H90z" fill="#6b4a2f"/>
-        <path d="M66 318h68l-8 40H74z" fill="#b5322f"/><path d="M62 312h76v12H62z" fill="#d23b3b"/>
+        <path d="M66 318h68l-8 40H74z" fill="#e9dcc8"/><path d="M62 312h76v12H62z" fill="#fff6ea"/>
         <path d="M100 150 184 292Q170 306 156 298 142 312 128 302 114 314 100 304 86 314 72 302 58 312 44 298 30 306 16 292Z" fill="#14563a"/>
         <path d="M100 90 166 222Q154 234 143 227 132 238 121 230 110 240 100 232 90 240 79 230 68 238 57 227 46 234 34 222Z" fill="#1b6e49"/>
         <path d="M100 38 148 152Q138 163 129 157 119 167 110 160 104 166 100 162 96 166 90 160 81 167 71 157 62 163 52 152Z" fill="#258a5c"/>
