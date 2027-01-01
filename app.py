@@ -1,13 +1,16 @@
 """First-person walk-through: look around and walk between photos.
 
-Photos and the map are loaded beforehand into the local SQLite database
-(avatar.db) with load_photos.py. The web app only reads them.
+Photos and the map live in the local SQLite database (avatar.db). Fill it with
+load_photos.py, or add and connect photos in the browser at /editor.
 """
 from flask import Flask, Response, abort, g, jsonify, render_template
 
 from db import connect, init_db
+from editor import editor
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB per uploaded photo
+app.register_blueprint(editor)
 
 
 def get_db():

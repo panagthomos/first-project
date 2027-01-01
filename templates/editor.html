@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map editor</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; background: #111; color: #eee;
+           font: 15px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; }
+    button, .button { font: inherit; color: #eee; background: #2b2b31; border: 1px solid #55555f;
+             border-radius: 6px; padding: 7px 12px; cursor: pointer; text-decoration: none; }
+    button:hover:not(:disabled), .button:hover { background: #3a3a43; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    .primary { background: #4a6cf7; border-color: #4a6cf7; color: #fff; }
+    .primary:hover:not(:disabled) { background: #3b5be0; }
+    :focus-visible { outline: 2px solid #9db1ff; outline-offset: 2px; }
+
+    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+             padding: 12px 20px; border-bottom: 1px solid #33333a; }
+    h1 { font-size: 18px; margin: 0; }
+    h2 { font-size: 15px; margin: 0 0 8px; }
+    #saved { color: #b5b5c0; margin-right: auto; }
+    #saved.error { color: #ff9c9c; }
+    .banner { padding: 12px 20px; background: #26304f; display: flex; flex-wrap: wrap;
+              gap: 10px; align-items: center; }
+    .banner span { flex: 1 1 320px; }
+
+    main { flex: 1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); }
+    section { padding: 16px 20px; min-width: 0; }
+    #side { border-left: 1px solid #33333a; }
+    #hint { min-height: 44px; margin: 0 0 12px; color: #c9c9d2; }
+    #hint.picking { color: #fff; font-weight: 600; }
+
+    /* The chosen photo, with the four moves around it. */
+    #cross { display: grid; gap: 12px; align-items: center; justify-items: center;
+             grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) minmax(96px, 150px);
+             grid-template-areas: ". forward ." "left here right" ". back ."; }
+    #here { grid-area: here; width: 100%; text-align: center; }
+    #here img { width: 100%; height: 36vh; object-fit: contain; background: #000; border-radius: 8px; }
+    #tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+    #name { font: inherit; width: 150px; color: #fff; background: #1d1d22; border: 1px solid #55555f;
+            border-radius: 6px; padding: 7px 10px; }
+
+    .slot { width: 100%; max-width: 150px; text-align: center; font-size: 13px; }
+    .slot .target { display: block; width: 100%; height: 88px; padding: 0; overflow: hidden;
+                    border-radius: 8px; background: #1d1d22; }
+    .slot.empty .target { border: 2px dashed #6a6a76; }
+    .slot.picking .target, .slot.over .target { border: 2px solid #9db1ff; background: #26304f; }
+    .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .slot .label { margin-top: 4px; overflow-wrap: anywhere; }
+    .slot .links button { border: 0; background: none; padding: 2px 6px; color: #9db1ff;
+                          text-decoration: underline; }
+
+    #map { display: block; width: 100%; height: 300px; background: #19191d; border-radius: 8px;
+           margin-bottom: 20px; }
+    #map .node { cursor: pointer; }
+    #map .frame { fill: none; stroke: #6a6a76; stroke-width: 2; }
+    #map .selected .frame { stroke: #7d97ff; stroke-width: 5; }
+    #map line { stroke: #b5b5c0; stroke-width: 3; }
+    #map line.one-way { stroke: #ffc566; stroke-dasharray: 7 5; }
+    #map text { paint-order: stroke; stroke: #19191d; stroke-width: 7px; stroke-linejoin: round; fill: #eee; font-size: 13px; text-anchor: middle; }
+
+    #tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+    .thumb { padding: 0; overflow: hidden; text-align: left; display: flex; flex-direction: column; }
+    .thumb.selected { outline: 3px solid #7d97ff; }
+    .thumb img { width: 100%; height: 76px; object-fit: cover; display: block; }
+    .thumb span { padding: 4px 7px; font-size: 13px; overflow-wrap: anywhere; }
+    .thumb .note { padding-top: 0; color: #b5b5c0; }
+    .thumb .warn { color: #ffc566; }
+    #empty { padding: 60px 20px; text-align: center; margin: auto; }
+    body.dropping { outline: 4px dashed #7d97ff; outline-offset: -6px; }
+
+    @media (max-width: 860px) {
+      main { grid-template-columns: minmax(0, 1fr); }
+      #side { border-left: 0; border-top: 1px solid #33333a; }
+      section { padding: 14px 12px; }
+      #cross { grid-template-columns: 84px minmax(0, 1fr) 84px; gap: 8px; }
+      #here img { height: 26vh; }
+      .slot .target { height: 64px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Map editor</h1>
+    <span id="saved" role="status"></span>
+    <button id="undo" disabled>Undo</button>
+    <button id="add">Add photos</button>
+    <a class="button primary" id="walk" href="/">Walk the tour</a>
+    <input id="files" type="file" multiple hidden accept=".heic,.heif,.jpg,.jpeg,.png,.gif,.webp">
+  </header>
+
+  <div class="banner" id="conflict" hidden>
+    <span></span>
+    <button class="primary" data-keep="file">Use tour.json</button>
+    <button data-keep="database">Keep this app's map</button>
+  </div>
+  <div class="banner" id="chain" hidden>
+    <span></span>
+    <button class="primary" id="chain-yes">Connect them</button>
+    <button id="chain-no">No, I'll do it myself</button>
+  </div>
+
+  <div id="empty" hidden>
+    <h2>No photos yet</h2>
+    <p>Add your photos, or drag them onto this page.</p>
+    <button class="primary" id="add-first">Add photos</button>
+  </div>
+
+  <main hidden>
+    <section>
+      <p id="hint" aria-live="polite"></p>
+      <div id="cross">
+        <div class="slot" data-dir="forward" style="grid-area: forward"></div>
+        <div class="slot" data-dir="left" style="grid-area: left"></div>
+        <div id="here">
+          <img id="here-img" alt="">
+          <div id="tools">
+            <input id="name" aria-label="Photo name" maxlength="60">
+            <button id="make-start"></button>
+            <button id="remove">Remove from map</button>
+          </div>
+        </div>
+        <div class="slot" data-dir="right" style="grid-area: right"></div>
+        <div class="slot" data-dir="back" style="grid-area: back"></div>
+      </div>
+      <p><label><input type="checkbox" id="both" checked> Connect the way back too</label></p>
+    </section>
+    <section id="side">
+      <h2>Map</h2>
+      <svg id="map" role="group" aria-label="Map of connected photos"></svg>
+      <h2>All photos</h2>
+      <div id="tray"></div>
+    </section>
+  </main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const DIRS = ["forward", "back", "left", "right"];
+  const OPPOSITE = { forward: "back", back: "forward", left: "right", right: "left" };
+  const ARROW = { forward: "↑", back: "↓", left: "←", right: "→" };
+  const STEP = { forward: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
+  const MOVE = { forward: "walk forward", back: "step back", left: "turn left", right: "turn right" };
+  const SLOT = { forward: "Forward", back: "Back", left: "Left", right: "Right" };
+
+  let views = new Map();     // id -> {id, photo, version, links}
+  let start = null;
+  let selected = null;       // the photo being connected
+  let picking = null;        // direction waiting for a photo, or null
+  let history_ = [];         // earlier {start, links}, for Undo
+  let newest = [];           // photos just added, for "connect them in order"
+  let blocked = false;       // tour.json and the app disagree
+  let queue = Promise.resolve();
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  }
+  const urlFor = (id) => `/view/${encodeURIComponent(id)}?v=${encodeURIComponent(views.get(id).version)}`;
+
+  // ---------- Talking to the server ----------
+
+  function say(text, isError = false) {
+    $("saved").textContent = text;
+    $("saved").classList.toggle("error", isError);
+  }
+
+  async function api(method, path, body) {
+    const isForm = body instanceof FormData;
+    const headers = { "X-Tour-Editor": "1" };
+    if (body && !isForm) headers["Content-Type"] = "application/json";
+    let res;
+    try {
+      res = await fetch(`/api/editor${path}`,
+        { method, headers, body: isForm ? body : body && JSON.stringify(body) });
+    } catch {
+      throw new Error("Can't reach the app. Is it still running?");
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}).`);
+    return data;
+  }
+
+  // Run changes one after another, so a slow save can't overwrite a newer one.
+  function enqueue(job) {
+    queue = queue.then(job).catch(async (e) => {
+      try { apply(await api("GET", "")); } catch { /* the first error says enough */ }
+      say(`Not saved: ${e.message}`, true);
+    });
+    return queue;
+  }
+
+  function apply(data) {
+    views = new Map(data.views.map((v) => [v.id, v]));
+    start = data.start;
+    blocked = data.fileDiffers;
+    if (!views.has(selected)) selected = start ?? null;
+    render();
+  }
+
+  const snapshot = () => ({ start, links: Object.fromEntries([...views].map(([id, v]) => [id, { ...v.links }])) });
+
+  function saveMap() {
+    const body = snapshot();
+    say("Saving…");
+    enqueue(async () => { await api("PUT", "/map", body); say("Saved"); });
+  }
+
+  // Make a change to start/links, remember the old state, redraw and save.
+  function change(fn) {
+    if (blocked) return;
+    const before = snapshot();
+    const note = fn();
+    history_.push(before);
+    render();
+    saveMap();
+    if (note) $("hint").textContent = note;
+  }
+
+  // ---------- Connecting ----------
+
+  function unlink(from, dir) {
+    const to = views.get(from).links[dir];
+    if (!to) return;
+    delete views.get(from).links[dir];
+    const back = views.get(to).links;
+    if ($("both").checked && back[OPPOSITE[dir]] === from) delete back[OPPOSITE[dir]];
+  }
+
+  function link(from, dir, to) {
+    unlink(from, dir);
+    views.get(from).links[dir] = to;
+    if (!$("both").checked) return "";
+    const back = views.get(to).links, way = OPPOSITE[dir];
+    if (back[way] && back[way] !== from) {
+      return `Connected. ${to} already has a photo for “${MOVE[way]}” (${back[way]}), so that was left alone.`;
+    }
+    back[way] = from;
+    return "";
+  }
+
+  function choose(id) {          // a photo was clicked, in the tray or on the map
+    if (!picking) return select(id);
+    if (id === selected) {
+      $("hint").textContent = "A photo can't lead to itself. Pick a different one.";
+      return;
+    }
+    const dir = picking;
+    picking = null;
+    change(() => link(selected, dir, id));
+  }
+
+  function select(id) {
+    selected = id;
+    picking = null;
+    render();
+  }
+
+  // ---------- Drawing ----------
+
+  function reachable() {
+    const seen = new Set(start ? [start] : []);
+    for (const id of seen) for (const to of Object.values(views.get(id).links)) seen.add(to);
+    return seen;
+  }
+
+  function render() {
+    const any = views.size > 0;
+    document.querySelector("main").hidden = !any || blocked;
+    $("empty").hidden = any || blocked;
+    $("conflict").hidden = !blocked;
+    $("chain").hidden = blocked || newest.length < 2;
+    $("undo").disabled = blocked || !history_.length;
+    $("add").disabled = blocked;
+    if (blocked) {
+      $("conflict").querySelector("span").textContent = any
+        ? "The map in tour.json is different from the one in this app, for example because you just pulled it from GitHub. Which one do you want to keep? The other one will be replaced."
+        : "There is already a map in tour.json, but its photos aren't loaded yet. To load it, its photos must be in the photos folder. Starting a new map replaces tour.json.";
+      $("conflict").querySelector("[data-keep=database]").textContent = any ? "Keep this app's map" : "Start a new map";
+    }
+    if (!any || blocked) return;
+
+    history.replaceState(null, "", `#${encodeURIComponent(selected)}`);
+    $("walk").href = `/#${encodeURIComponent(selected)}`;
+    $("here-img").src = urlFor(selected);
+    $("here-img").alt = selected;
+    $("name").value = selected;
+    $("make-start").textContent = selected === start ? "Tour starts here" : "Start tour here";
+    $("make-start").disabled = selected === start;
+    $("hint").className = picking ? "picking" : "";
+    $("hint").textContent = picking
+      ? `Now click the photo you see when you ${MOVE[picking]} from ${selected}. Press Esc to cancel.`
+      : "You are standing in the middle photo. Click a dashed box, then click the photo that comes next that way. You can also drag photos into the boxes.";
+    $("chain").querySelector("span").textContent =
+      `Connect the ${newest.length} new photos in a straight line, each one a step forward from the last? Order: ${newest.join(", ")}`;
+
+    for (const slot of document.querySelectorAll(".slot")) drawSlot(slot);
+    drawTray();
+    drawMap();
+  }
+
+  function drawSlot(slot) {
+    const dir = slot.dataset.dir, to = views.get(selected).links[dir];
+    slot.className = `slot${to ? "" : " empty"}${picking === dir ? " picking" : ""}`;
+    const pick = () => { picking = picking === dir ? null : dir; render(); };
+    const label = `${ARROW[dir]} ${SLOT[dir]}`;
+    const target = el("button", { className: "target" });
+    if (!to) {
+      target.textContent = picking === dir ? "Pick a photo" : label;
+      target.setAttribute("aria-label", `Choose the photo for ${MOVE[dir]}`);
+      target.onclick = pick;
+      slot.replaceChildren(target);
+      return;
+    }
+    target.append(el("img", { src: urlFor(to), alt: "", draggable: false }));
+    target.setAttribute("aria-label", `Go to ${to}`);
+    target.title = `Go to ${to}`;
+    target.onclick = () => select(to);
+    slot.replaceChildren(
+      target,
+      el("div", { className: "label" }, `${label}: ${to}`),
+      el("div", { className: "links" },
+        el("button", { textContent: "Change", onclick: pick }),
+        el("button", { textContent: "Clear", onclick: () => { picking = null; change(() => unlink(selected, dir)); } })));
+  }
+
+  function drawTray() {
+    const seen = reachable();
+    $("tray").replaceChildren(...[...views.keys()].map((id) => {
+      const thumb = el("button", { className: `thumb${id === selected ? " selected" : ""}`, draggable: true },
+        el("img", { src: urlFor(id), alt: "", loading: "lazy", draggable: false }),
+        el("span", {}, id));
+      if (id === start) thumb.append(el("span", { className: "note" }, "Start"));
+      else if (!seen.has(id)) thumb.append(el("span", { className: "note warn" }, "Can't be reached"));
+      if (views.size > 1 && seen.has(id) && !Object.keys(views.get(id).links).length) {
+        thumb.append(el("span", { className: "note warn" }, "No way out"));
+      }
+      thumb.onclick = () => choose(id);
+      thumb.ondragstart = (e) => { e.dataTransfer.setData("text/x-view", id); e.dataTransfer.effectAllowed = "link"; };
+      return thumb;
+    }));
+  }
+
+  // Lay the photos out on a grid: forward is up, left is left, and so on.
+  // If a spot is taken, keep going the same way until there is a free one.
+  function layout() {
+    const at = new Map(), taken = new Set();
+    const put = (id, x, y) => { at.set(id, [x, y]); taken.add(`${x},${y}`); };
+    if (start) put(start, 0, 0);
+    for (const [id, [x, y]] of at) {
+      for (const dir of DIRS) {
+        const to = views.get(id).links[dir];
+        if (!to || at.has(to)) continue;
+        let [nx, ny] = [x + STEP[dir][0], y + STEP[dir][1]];
+        while (taken.has(`${nx},${ny}`)) { nx += STEP[dir][0]; ny += STEP[dir][1]; }
+        put(to, nx, ny);
+      }
+    }
+    return at;
+  }
+
+  function svg(tag, attrs = {}, ...children) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    node.append(...children);
+    return node;
+  }
+
+  function drawMap() {
+    const W = 96, H = 64, GX = 150, GY = 120, at = layout(), map = $("map");
+    const xs = [...at.values()].map((p) => p[0] * GX), ys = [...at.values()].map((p) => p[1] * GY);
+    const x0 = Math.min(...xs) - 80, y0 = Math.min(...ys) - 50;
+    const w = Math.max(Math.max(...xs) + 80 - x0, 480), h = Math.max(Math.max(...ys) + 70 - y0, 240);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2 + 10;
+    map.setAttribute("viewBox", `${cx - w / 2} ${cy - h / 2} ${w} ${h}`);
+    const lines = [], nodes = [], drawn = new Set();
+    for (const [id, [x, y]] of at) {
+      for (const to of Object.values(views.get(id).links)) {
+        const key = JSON.stringify([id, to].sort());
+        if (drawn.has(key)) continue;
+        drawn.add(key);
+        const [tx, ty] = at.get(to);
+        const twoWay = Object.values(views.get(to).links).includes(id);
+        const line = svg("line", { x1: x * GX, y1: y * GY, x2: tx * GX, y2: ty * GY, class: twoWay ? "" : "one-way" });
+        if (!twoWay) line.append(svg("title", {}, `One way only: ${id} to ${to}`));
+        lines.push(line);
+      }
+      const node = svg("g", { class: `node${id === selected ? " selected" : ""}`, role: "button",
+                              tabindex: 0, "aria-label": id, transform: `translate(${x * GX} ${y * GY})` },
+        svg("rect", { x: -W / 2, y: -H / 2, width: W, height: H, fill: "#000" }),
+        svg("image", { href: urlFor(id), x: -W / 2, y: -H / 2, width: W, height: H, preserveAspectRatio: "xMidYMid slice" }),
+        svg("rect", { x: -W / 2, y: -H / 2, width: W, height: H, class: "frame" }),
+        svg("text", { y: H / 2 + 17 }, (id.length > 17 ? `${id.slice(0, 16)}…` : id) + (id === start ? " (start)" : "")));
+      node.onclick = () => choose(id);
+      node.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(id); } };
+      nodes.push(node);
+    }
+    map.replaceChildren(...lines, ...nodes);
+  }
+
+  // ---------- Buttons ----------
+
+  for (const slot of document.querySelectorAll(".slot")) {
+    slot.ondragover = (e) => {
+      if (!e.dataTransfer.types.includes("text/x-view")) return;
+      e.preventDefault();
+      slot.classList.add("over");
+    };
+    slot.ondragleave = () => slot.classList.remove("over");
+    slot.ondrop = (e) => {
+      const id = e.dataTransfer.getData("text/x-view");
+      if (!id) return;
+      e.preventDefault();
+      picking = slot.dataset.dir;
+      choose(id);
+    };
+  }
+
+  $("undo").onclick = () => {
+    const before = history_.pop();
+    if (!before) return;
+    start = before.start;
+    for (const [id, v] of views) v.links = { ...before.links[id] };
+    picking = null;
+    render();
+    saveMap();
+  };
+
+  $("make-start").onclick = () => change(() => { start = selected; });
+
+  $("name").onkeydown = (e) => {
+    if (e.key === "Enter") e.target.blur();
+    if (e.key === "Escape") { e.target.value = selected; e.target.blur(); }
+  };
+  $("name").onchange = (e) => {
+    const from = selected, to = e.target.value.trim();
+    if (to === from) return;
+    enqueue(async () => {
+      const data = await api("POST", "/rename", { from, to });
+      if (selected === from) selected = to;
+      history_ = [];
+      newest = newest.map((id) => (id === from ? to : id));
+      apply(data);
+      say("Saved");
+    });
+  };
+
+  $("remove").onclick = () => {
+    const id = selected;
+    if (!confirm(`Remove ${id} and its connections from the map? The photo file stays in the photos folder.`)) return;
+    enqueue(async () => {
+      const data = await api("POST", "/remove", { id });
+      history_ = [];
+      newest = newest.filter((n) => n !== id);
+      picking = null;
+      apply(data);
+      say("Saved");
+    });
+  };
+
+  for (const button of document.querySelectorAll("[data-keep]")) {
+    button.onclick = () => {
+      say("Loading…");
+      enqueue(async () => {
+        apply(await api("POST", "/resolve", { keep: button.dataset.keep }));
+        history_ = [];
+        render();
+        say("Saved");
+      });
+    };
+  }
+
+  $("chain-yes").onclick = () => {
+    const ids = newest;
+    newest = [];
+    change(() => { for (let i = 1; i < ids.length; i++) link(ids[i - 1], "forward", ids[i]); });
+  };
+  $("chain-no").onclick = () => { newest = []; render(); };
+
+  function addPhotos(fileList) {
+    const files = [...fileList].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!files.length || blocked) return;
+    enqueue(async () => {
+      const added = [], errors = [];
+      for (const [i, file] of files.entries()) {
+        say(`Adding photo ${i + 1} of ${files.length}…`);
+        const form = new FormData();
+        form.append("photo", file);
+        try { added.push((await api("POST", "/photos", form)).id); }
+        catch (e) { errors.push(e.message); }
+      }
+      if (added.length) { history_ = []; newest = added; selected = selected ?? added[0]; }
+      apply(await api("GET", ""));
+      const done = `Added ${added.length} ${added.length === 1 ? "photo" : "photos"}.`;
+      say(errors.length ? `${done} ${errors.length} not added: ${errors.join(" ")}` : done, errors.length > 0);
+    });
+  }
+
+  $("add").onclick = $("add-first").onclick = () => $("files").click();
+  $("files").onchange = (e) => { addPhotos(e.target.files); e.target.value = ""; };
+
+  const hasFiles = (e) => e.dataTransfer.types.includes("Files");
+  document.addEventListener("dragover", (e) => {
+    if (hasFiles(e)) { e.preventDefault(); document.body.classList.add("dropping"); }
+  });
+  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+  document.addEventListener("drop", (e) => {
+    document.body.classList.remove("dropping");
+    if (hasFiles(e)) { e.preventDefault(); addPhotos(e.dataTransfer.files); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && picking) { picking = null; render(); }
+  });
+
+  selected = decodeURIComponent(location.hash.slice(1)) || null;
+  api("GET", "").then(apply).catch((e) => say(e.message, true));
+</script>
+</body>
+</html>

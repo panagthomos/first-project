@@ -36,6 +36,12 @@
       position: fixed; left: 16px; bottom: 16px; z-index: 2; font-size: 13px;
       background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
     }
+    #edit-link {
+      position: fixed; right: 16px; bottom: 16px; z-index: 2; font-size: 13px;
+      background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
+      color: #fff;
+    }
+    #message a { color: #9db1ff; margin-left: 0.3em; }
     #message {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
       text-align: center; padding: 20px; font-size: 18px;
@@ -52,6 +58,7 @@
   <button class="arrow" id="arrow-left"    title="Turn left (← / A)" hidden>←</button>
   <button class="arrow" id="arrow-right"   title="Turn right (→ / D)" hidden>→</button>
   <div id="status"></div>
+  <a id="edit-link" href="/editor">Edit map</a>
   <div id="message">Loading…</div>
 
 <script>
@@ -87,6 +94,7 @@
   }
 
   function updateUi() {
+    document.getElementById("edit-link").href = `/editor#${encodeURIComponent(current)}`;
     const links = linksOf(current);
     for (const dir of ["forward", "back", "left", "right"]) {
       document.getElementById(`arrow-${dir}`).hidden = !links[dir];
@@ -197,7 +205,11 @@
   async function start() {
     tour = await (await fetch("/api/tour")).json();
     if (!tour.start || !tour.views[tour.start]) {
-      messageEl.textContent = "No photos loaded yet. Run: python load_photos.py";
+      messageEl.textContent = "No photos yet.";
+      const link = document.createElement("a");
+      link.href = "/editor";
+      link.textContent = "Add some in the map editor";
+      messageEl.append(link);
       tour = null;
       return;
     }

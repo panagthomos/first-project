@@ -10,6 +10,9 @@ from pathlib import Path
 DIRECTIONS = ("forward", "back", "left", "right")
 # Override with the AVATAR_DB environment variable to use a different file.
 DB_PATH = Path(os.environ.get("AVATAR_DB", Path(__file__).with_name("avatar.db")))
+# Same idea for the photos folder and the map file.
+PHOTOS_DIR = Path(os.environ.get("AVATAR_PHOTOS", Path(__file__).with_name("photos")))
+TOUR_PATH = Path(os.environ.get("AVATAR_TOUR", Path(__file__).with_name("tour.json")))
 
 
 def connect() -> sqlite3.Connection:

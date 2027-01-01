@@ -5,23 +5,38 @@
 A first-person walk-through of a place built from photos: you see what the person
 sees, and can walk forward/back or turn left/right between photos.
 
-1. Put the photos in `photos/` and describe how they connect in `tour.json`
-   (each view has a `photo` plus optional `forward`, `back`, `left`, `right` links).
-2. Load them into the local SQLite database (`avatar.db`). HEIC photos are
-   converted to JPEG automatically (needs macOS `sips`):
+### Run it
 
-   ```bash
-   python3 load_photos.py
-   ```
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py
+```
 
-3. Run the app:
+- Walk the tour: http://127.0.0.1:5000
+- Edit the map: http://127.0.0.1:5000/editor
 
-   ```bash
-   python3 -m venv .venv
-   .venv/bin/pip install -r requirements.txt
-   .venv/bin/python app.py
-   ```
+Click the middle of the photo to walk toward that spot, the left/right edges to turn,
+or the bottom to step back. Arrow keys / W/A/S/D and the on-screen arrows work too.
 
-Open http://127.0.0.1:5000. Click the middle of the photo to walk toward that spot,
-the left/right edges to turn, or the bottom to step back. Arrow keys / W/A/S/D and
-the on-screen arrows work too.
+### Map editor
+
+1. Click **Add photos**, or drag photos onto the page. If you add several at once, the
+   editor offers to connect them in a straight line, in file name order.
+2. Click a photo to stand in it, click a dashed box (forward, back, left or right), then
+   click the photo that comes next. The way back is connected for you.
+3. Check the map: a dashed yellow line only works one way, and "Can't be reached" means
+   no route leads to that photo from the start.
+
+Changes save automatically to the local database (`avatar.db`) and to `tour.json`. Commit
+`tour.json` to share the map. Photos are kept in `photos/`, which is not in git, so share
+those separately. HEIC photos are converted to JPEG automatically (needs macOS `sips`).
+
+### Load a map without the editor
+
+Put the photos in `photos/`, describe how they connect in `tour.json` (each view has a
+`photo` plus optional `forward`, `back`, `left`, `right` links), then run:
+
+```bash
+python3 load_photos.py
+```
