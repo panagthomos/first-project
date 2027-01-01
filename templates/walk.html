@@ -104,12 +104,13 @@
     return "forward";
   }
 
-  // "living-2" is shown as "Living". Camera names like IMG_8556 aren't shown.
+  // "living-2" is shown as "Living room". Camera names like IMG_8556 aren't shown.
   function roomName(id) {
     const room = id.replace(/[\s_-]*\d+$/, "").trim();
     if (!room || /^(img|dsc[fn]?|pxl|photo|image)([\s_-].*)?$/i.test(room)) return "";
     const text = room.replace(/[_-]+/g, " ");
-    return text[0].toUpperCase() + text.slice(1);
+    const title = text[0].toUpperCase() + text.slice(1).toLowerCase();
+    return ["Living", "Dining"].includes(title) ? `${title} room` : title;
   }
 
   function updateUi() {

@@ -28,8 +28,13 @@ def close_db(_exc):
         db.close()
 
 
+def room_title(room: str) -> str:
+    title = re.sub(r"[_-]+", " ", room).capitalize()
+    return f"{title} room" if title in ("Living", "Dining") else title
+
+
 def list_rooms(names) -> list[dict]:
-    """Group photo names into rooms: living-1, living-2 and kitchen-1 give Living and Kitchen.
+    """Group photo names into rooms: living-1, living-2 and kitchen-1 give Living room and Kitchen.
 
     Photos still called something like IMG_8556 have no room name, so they are skipped.
     """
@@ -38,8 +43,7 @@ def list_rooms(names) -> list[dict]:
         room = re.sub(r"[\s_-]*\d+$", "", name).strip()
         if room and not re.fullmatch(r"(img|dsc[fn]?|pxl|photo|image)([\s_-].*)?", room, re.IGNORECASE):
             rooms.setdefault(room, name)  # enter a room at its first photo
-    return [{"name": re.sub(r"[_-]+", " ", room).capitalize(), "view": view}
-            for room, view in rooms.items()]
+    return [{"name": room_title(room), "view": view} for room, view in rooms.items()]
 
 
 @app.route("/")

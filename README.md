@@ -21,7 +21,7 @@ Click the middle of the photo to walk toward that spot, the left/right edges to 
 or the bottom to step back. Arrow keys / W/A/S/D and the on-screen arrows work too.
 
 The intro page lists the rooms it finds in the photo names: `living-1` and `living-2`
-become "Living". To change its title and text, edit the top of `<main>` in
+become "Living room". To change its title and text, edit the top of `<main>` in
 `templates/intro.html`.
 
 ### Map editor
