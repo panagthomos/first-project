@@ -36,8 +36,9 @@
       position: fixed; left: 16px; bottom: 16px; z-index: 2; font-size: 13px;
       background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
     }
-    #edit-link {
-      position: fixed; right: 16px; bottom: 16px; z-index: 2; font-size: 13px;
+    #links { position: fixed; right: 16px; bottom: 16px; z-index: 2; display: flex; gap: 8px; }
+    #links a {
+      font-size: 13px;
       background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
       color: #fff;
     }
@@ -58,7 +59,10 @@
   <button class="arrow" id="arrow-left"    title="Turn left (← / A)" hidden>←</button>
   <button class="arrow" id="arrow-right"   title="Turn right (→ / D)" hidden>→</button>
   <div id="status"></div>
-  <a id="edit-link" href="/editor">Edit map</a>
+  <nav id="links">
+    <a href="/">Front door</a>
+    <a id="edit-link" href="/editor">Edit map</a>
+  </nav>
   <div id="message">Loading…</div>
 
 <script>

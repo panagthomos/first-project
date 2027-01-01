@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to our home</title>
+  <style>
+    :root { --wall: #f1f4f6; --ink: #17324a; --door: #1f5d94; --door-dark: #174a78; --floor: #c9cfd2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; min-height: 100svh; overflow-x: hidden; color: var(--ink);
+           font: 18px/1.5 system-ui, sans-serif;
+           /* The wall, and the floor the door stands on. */
+           background: linear-gradient(var(--wall) calc(100% - 12vh), #aeb7bc calc(100% - 12vh),
+                       #aeb7bc calc(100% - 12vh + 3px), var(--floor) calc(100% - 12vh + 3px)); }
+    main { min-height: 100vh; min-height: 100svh; max-width: 1160px; margin: auto; padding: 0 40px;
+           display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 72px; }
+    #text { align-self: center; padding: 40px 0 calc(12vh + 24px); }
+    h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; text-wrap: balance;
+         font-size: clamp(42px, 6vw, 78px); line-height: 1.05; margin: 0 0 20px; }
+    p { max-width: 34ch; margin: 0 0 28px; font-size: 20px; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--door); outline-offset: 4px; }
+    .enter { display: inline-block; background: var(--door); color: #fff; text-decoration: none;
+             padding: 14px 26px; border-radius: 6px; font-size: 19px; }
+    .enter:hover { background: var(--door-dark); }
+
+    #rooms { margin-top: 44px; }
+    h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; }
+    #rooms ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+    #rooms a { display: block; width: 116px; text-decoration: none; font-size: 16px; overflow-wrap: anywhere; }
+    #rooms img { display: block; width: 116px; height: 84px; object-fit: cover; border-radius: 4px; margin-bottom: 4px; }
+    #rooms a:hover { text-decoration: underline; }
+
+    /* The door. It stands ajar, opens a little on hover and fully on entering. */
+    #door { align-self: end; margin-bottom: 12vh; display: block; position: relative;
+            height: min(72vh, 640px); aspect-ratio: 1 / 2; perspective: 1400px;
+            border: 14px solid #fff; border-bottom: 0; background: #0d1a25;
+            box-shadow: 0 0 0 1px #cfd6da, 0 10px 30px rgb(23 50 74 / 0.18); }
+    #door > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #leaf { position: absolute; inset: 0; background: var(--door); transform-origin: left;
+            transform: rotateY(-38deg); transition: transform 0.6s ease;
+            display: grid; grid-template-rows: 3fr 2fr; gap: 7%; padding: 13% 14%; }
+    #leaf i { border: 3px solid var(--door-dark); box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.18); }
+    #leaf b { position: absolute; right: 5%; top: 52%; width: 16px; height: 16px; border-radius: 50%; background: #d9b25f; }
+    #door:hover #leaf, main:has(.enter:hover) #leaf { transform: rotateY(-58deg); }
+
+    .entering #leaf { transform: rotateY(-105deg) !important; }
+    .entering #door { animation: step-in 1s 0.35s ease-in forwards; z-index: 2; }
+    .entering #text { opacity: 0; transition: opacity 0.4s; }
+    .entering { overflow: hidden; }
+    @keyframes step-in { 70% { opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
+    body::after { content: ""; position: fixed; inset: 0; background: #111; opacity: 0; pointer-events: none; z-index: 3; }
+    .entering::after { opacity: 1; transition: opacity 0.5s 0.85s; }
+
+    @media (max-width: 760px) {
+      main { grid-template-columns: minmax(0, 1fr); padding: 0 22px; }
+      #text { padding: 36px 0 28px; }
+      #rooms { margin-top: 30px; }
+      #door { justify-self: center; height: 52vh; }
+    }
+    @media (prefers-reduced-motion: reduce) { #leaf { transition: none; } }
+  </style>
+</head>
+<body>
+  {% macro photo(id) %}{{ url_for("view_image", view_id=id, v=versions[id]) }}{% endmacro %}
+  {% set enter = url_for("walk") ~ "#" ~ (start | urlencode) if start else url_for("editor.page") %}
+  <main>
+    <div id="text">
+      <h1>Welcome to our home</h1>
+      {% if start %}
+      <p>Come in and look around. Click where you want to go, or use the arrow keys.</p>
+      <a class="enter" href="{{ enter }}">Start the tour</a>
+      {% else %}
+      <p>There's nothing to see yet. Add some photos and the door will open onto the first one.</p>
+      <a class="enter" href="{{ enter }}">Add photos</a>
+      {% endif %}
+
+      {% if rooms | length > 1 %}
+      <nav id="rooms" aria-labelledby="rooms-title">
+        <h2 id="rooms-title">Or go straight to a room</h2>
+        <ul>
+          {% for room in rooms %}
+          <li><a href="{{ url_for('walk') }}#{{ room.view | urlencode }}"><img src="{{ photo(room.view) }}" alt="">{{ room.name }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
+    </div>
+
+    <a id="door" href="{{ enter }}" tabindex="-1" aria-hidden="true">
+      {% if start %}<img src="{{ photo(start) }}" alt="">{% endif %}
+      <span id="leaf"><i></i><i></i><b></b></span>
+    </a>
+  </main>
+
+  {% if start %}
+  <script>
+    // Open the door and step through it before going to the tour.
+    for (const link of document.querySelectorAll(".enter, #door")) {
+      link.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;  // opening in a new tab
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        e.preventDefault();
+        if (document.body.classList.contains("entering")) return;
+        document.body.classList.add("entering");
+        setTimeout(() => { location.href = link.href; }, 1350);
+      });
+    }
+    // Close the door again when someone comes back with the Back button.
+    addEventListener("pageshow", () => document.body.classList.remove("entering"));
+  </script>
+  {% endif %}
+</body>
+</html>

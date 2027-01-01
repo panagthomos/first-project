@@ -13,11 +13,16 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-- Walk the tour: http://127.0.0.1:5000
+- Intro page: http://127.0.0.1:5000
+- Walk the tour: http://127.0.0.1:5000/walk
 - Edit the map: http://127.0.0.1:5000/editor
 
 Click the middle of the photo to walk toward that spot, the left/right edges to turn,
 or the bottom to step back. Arrow keys / W/A/S/D and the on-screen arrows work too.
+
+The intro page lists the rooms it finds in the photo names: `living-1` and `living-2`
+become "Living". To change its title and text, edit the top of `<main>` in
+`templates/intro.html`.
 
 ### Map editor
 

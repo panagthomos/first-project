@@ -3,6 +3,8 @@
 Photos and the map live in the local SQLite database (avatar.db). Fill it with
 load_photos.py, or add and connect photos in the browser at /editor.
 """
+import re
+
 from flask import Flask, Response, abort, g, jsonify, render_template
 
 from db import connect, init_db
@@ -26,9 +28,34 @@ def close_db(_exc):
         db.close()
 
 
+def list_rooms(names) -> list[dict]:
+    """Group photo names into rooms: living-1, living-2 and kitchen-1 give Living and Kitchen.
+
+    Photos still called something like IMG_8556 have no room name, so they are skipped.
+    """
+    rooms = {}
+    for name in names:
+        room = re.sub(r"[\s_-]*\d+$", "", name).strip()
+        if room and not re.fullmatch(r"(img|dsc[fn]?|pxl|photo|image)([\s_-].*)?", room, re.IGNORECASE):
+            rooms.setdefault(room, name)  # enter a room at its first photo
+    return [{"name": re.sub(r"[_-]+", " ", room).capitalize(), "view": view}
+            for room, view in rooms.items()]
+
+
 @app.route("/")
-def index():
-    return render_template("index.html")
+def intro():
+    db = get_db()
+    versions = {r["id"]: r["updated_at"]
+                for r in db.execute("SELECT id, updated_at FROM views ORDER BY rowid")}
+    row = db.execute("SELECT value FROM settings WHERE key = 'start'").fetchone()
+    start = row["value"] if row and row["value"] in versions else None
+    return render_template("intro.html", start=start, versions=versions,
+                           rooms=list_rooms(versions))
+
+
+@app.route("/walk")
+def walk():
+    return render_template("walk.html")
 
 
 @app.route("/api/tour")

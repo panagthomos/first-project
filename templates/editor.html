@@ -88,7 +88,7 @@
     <span id="saved" role="status"></span>
     <button id="undo" disabled>Undo</button>
     <button id="add">Add photos</button>
-    <a class="button primary" id="walk" href="/">Walk the tour</a>
+    <a class="button primary" id="walk" href="/walk">Walk the tour</a>
     <input id="files" type="file" multiple hidden accept=".heic,.heif,.jpg,.jpeg,.png,.gif,.webp">
   </header>
 
@@ -284,7 +284,7 @@
     if (!any || blocked) return;
 
     history.replaceState(null, "", `#${encodeURIComponent(selected)}`);
-    $("walk").href = `/#${encodeURIComponent(selected)}`;
+    $("walk").href = `/walk#${encodeURIComponent(selected)}`;
     $("here-img").src = urlFor(selected);
     $("here-img").alt = selected;
     $("name").value = selected;
