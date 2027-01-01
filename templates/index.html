@@ -2,199 +2,217 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Avatar</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Walk-through</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f6; color: #222; }
-    header { padding: 12px 20px; background: #2d2f48; color: #fff; }
-    main { display: flex; gap: 20px; padding: 20px; flex-wrap: wrap; }
-    #stage {
-      position: relative; width: 640px; height: 480px;
-      background: linear-gradient(#cde7ff, #e8f6e0); border: 2px solid #999;
-      border-radius: 8px; overflow: hidden; outline: none;
+    html, body { margin: 0; height: 100%; background: #111; color: #eee;
+                 font-family: system-ui, sans-serif; overflow: hidden; }
+    #scene { position: fixed; inset: 0; outline: none; user-select: none; }
+    #scene img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: contain; will-change: transform, opacity;
     }
-    #stage:focus { border-color: #4a6cf7; }
-    #avatar {
-      position: absolute; width: 96px; height: 96px;
-      display: flex; align-items: center; justify-content: center;
-      pointer-events: none;
+    /* Cursor hints for what a click will do. */
+    #scene.go-forward { cursor: zoom-in; }
+    #scene.go-back    { cursor: s-resize; }
+    #scene.go-left    { cursor: w-resize; }
+    #scene.go-right   { cursor: e-resize; }
+    #scene.go-none    { cursor: not-allowed; }
+
+    .arrow {
+      position: fixed; z-index: 2; border: none; border-radius: 50%;
+      width: 56px; height: 56px; font-size: 26px; line-height: 56px; padding: 0;
+      background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer;
+      transition: background 0.15s, opacity 0.2s;
     }
-    #stage { cursor: crosshair; }
-    #marker {
-      position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px;
-      border: 2px solid #4a6cf7; border-radius: 50%; display: none; pointer-events: none;
+    .arrow:hover { background: rgba(74, 108, 247, 0.85); }
+    .arrow[hidden] { display: none; }
+    #arrow-left    { left: 16px;  top: 50%; transform: translateY(-50%); }
+    #arrow-right   { right: 16px; top: 50%; transform: translateY(-50%); }
+    #arrow-forward { left: 50%; top: 16px;  transform: translateX(-50%); }
+    #arrow-back    { left: 50%; bottom: 16px; transform: translateX(-50%); }
+
+    #status {
+      position: fixed; left: 16px; bottom: 16px; z-index: 2; font-size: 13px;
+      background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
     }
-    #avatar img { max-width: 100%; max-height: 100%; object-fit: contain; }
-    #avatar .placeholder {
-      width: 100%; height: 100%; border-radius: 50%; background: #4a6cf7; color: #fff;
-      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    #message {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; font-size: 18px;
     }
-    #status { margin-top: 8px; font-size: 14px; color: #555; }
-    .panel { background: #fff; border-radius: 8px; padding: 16px; min-width: 320px; }
-    .slot { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee; }
-    .slot .thumb {
-      width: 64px; height: 64px; background: #eee; border-radius: 6px;
-      display: flex; align-items: center; justify-content: center; font-size: 11px; color: #888;
-    }
-    .slot .thumb img { max-width: 100%; max-height: 100%; }
-    .slot form { display: inline; }
-    .slot strong { display: inline-block; width: 70px; text-transform: capitalize; }
   </style>
 </head>
 <body>
-  <header><h2 style="margin:0">Avatar</h2></header>
-  <main>
-    <section>
-      <div id="stage" tabindex="0">
-        <div id="marker"></div>
-        <div id="avatar"></div>
-      </div>
-      <div id="status">Click anywhere on the stage to walk there, or use the arrow keys / W/A/S/D.</div>
-    </section>
-
-    <section class="panel">
-      <h3 style="margin-top:0">Direction photos</h3>
-      {% for d in directions %}
-      <div class="slot">
-        <div class="thumb" id="thumb-{{ d }}">none</div>
-        <strong>{{ d }}</strong>
-        <form action="{{ url_for('upload_image', direction=d) }}" method="post" enctype="multipart/form-data">
-          <input type="file" name="photo" accept="image/*" required onchange="this.form.submit()">
-        </form>
-        <form action="{{ url_for('delete_image', direction=d) }}" method="post">
-          <button type="submit">Remove</button>
-        </form>
-      </div>
-      {% endfor %}
-      <p style="font-size:13px;color:#666">
-        Back = moving up (away), Forward = moving down (toward you).
-      </p>
-    </section>
-  </main>
+  <div id="scene" tabindex="0">
+    <img id="img-a" alt="">
+    <img id="img-b" alt="">
+  </div>
+  <button class="arrow" id="arrow-forward" title="Walk forward (↑ / W)" hidden>↑</button>
+  <button class="arrow" id="arrow-back"    title="Step back (↓ / S)" hidden>↓</button>
+  <button class="arrow" id="arrow-left"    title="Turn left (← / A)" hidden>←</button>
+  <button class="arrow" id="arrow-right"   title="Turn right (→ / D)" hidden>→</button>
+  <div id="status"></div>
+  <div id="message">Loading…</div>
 
 <script>
-  const stage = document.getElementById("stage");
-  const avatar = document.getElementById("avatar");
+  const scene = document.getElementById("scene");
   const statusEl = document.getElementById("status");
-  const marker = document.getElementById("marker");
-  const STEP = 32;            // pixels per key press
-  const SPEED = 220;          // pixels per second when walking
-  const SIZE = 96;
+  const messageEl = document.getElementById("message");
+  const DURATION = 450;   // ms per transition
   const KEYS = {
-    ArrowUp: "back", w: "back", W: "back",
-    ArrowDown: "forward", s: "forward", S: "forward",
+    ArrowUp: "forward", w: "forward", W: "forward",
+    ArrowDown: "back", s: "back", S: "back",
     ArrowLeft: "left", a: "left", A: "left",
     ArrowRight: "right", d: "right", D: "right",
   };
-  const MOVES = { back: [0, -1], forward: [0, 1], left: [-1, 0], right: [1, 0] };
+  const LABELS = { forward: "walk forward", back: "step back", left: "turn left", right: "turn right" };
 
-  let images = {};            // direction -> version stamp
-  let facing = "forward";
-  let x = (stage.clientWidth - SIZE) / 2;
-  let y = (stage.clientHeight - SIZE) / 2;
+  let tour = null;
+  let current = null;                    // id of the view being shown
+  let front = document.getElementById("img-a");
+  let backImg = document.getElementById("img-b");
+  let busy = false;                      // true while a transition runs
 
-  function imgUrl(dir) {
-    return `/image/${dir}?v=${encodeURIComponent(images[dir])}`;
+  const urlFor = (id) => `/view/${encodeURIComponent(id)}?v=${encodeURIComponent(tour.views[id].version)}`;
+  const linksOf = (id) => tour.views[id].links;
+
+  // Which move a click at (x, y) inside the scene means: edges turn,
+  // bottom strip steps back, everywhere else walks forward.
+  function regionAt(x, y) {
+    const w = scene.clientWidth, h = scene.clientHeight;
+    if (x < w * 0.22) return "left";
+    if (x > w * 0.78) return "right";
+    if (y > h * 0.82) return "back";
+    return "forward";
   }
 
-  let shownKey = null;        // which image is currently in the avatar element
-
-  function render() {
-    avatar.style.left = x + "px";
-    avatar.style.top = y + "px";
-    const key = facing + ":" + (images[facing] || "");
-    if (key !== shownKey) {
-      shownKey = key;
-      avatar.innerHTML = images[facing]
-        ? `<img src="${imgUrl(facing)}" alt="${facing}">`
-        : `<div class="placeholder">${facing}</div>`;
+  function updateUi() {
+    const links = linksOf(current);
+    for (const dir of ["forward", "back", "left", "right"]) {
+      document.getElementById(`arrow-${dir}`).hidden = !links[dir];
     }
-    statusEl.textContent = `Facing: ${facing}  ·  position (${Math.round(x)}, ${Math.round(y)})`;
+    const options = Object.keys(links).map((d) => LABELS[d]).join(", ") || "nowhere to go";
+    statusEl.textContent = `${current}  ·  you can ${options}`;
   }
 
-  let target = null;          // {x, y} top-left position the avatar is walking to
-  let lastTime = null;
-
-  const clampX = (v) => Math.max(0, Math.min(stage.clientWidth - SIZE, v));
-  const clampY = (v) => Math.max(0, Math.min(stage.clientHeight - SIZE, v));
-
-  // Pick the photo by the dominant axis of movement.
-  function directionFor(dx, dy) {
-    if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "left" : "right";
-    return dy < 0 ? "back" : "forward";
+  function loadImage(img, src) {
+    return new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error(`Could not load ${src}`));
+      img.src = src;
+    });
   }
 
-  function walkTo(tx, ty) {
-    tx = clampX(tx);
-    ty = clampY(ty);
-    const dx = tx - x, dy = ty - y;
-    if (dx === 0 && dy === 0) return;
-    facing = directionFor(dx, dy);
-    target = { x: tx, y: ty };
-    marker.style.left = tx + SIZE / 2 + "px";
-    marker.style.top = ty + SIZE / 2 + "px";
-    marker.style.display = "block";
-    if (lastTime === null) {
-      lastTime = performance.now();
-      requestAnimationFrame(tick);
+  // Animations for the outgoing and incoming photo, per move.
+  function keyframes(dir, origin) {
+    switch (dir) {
+      case "forward": return {
+        out: [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(1.6)", opacity: 0 }],
+        in:  [{ transform: "scale(0.9)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }],
+        origin,
+      };
+      case "back": return {
+        out: [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(0.75)", opacity: 0 }],
+        in:  [{ transform: "scale(1.3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }],
+        origin: "50% 50%",
+      };
+      case "left": return {   // turning left: the scene slides to the right
+        out: [{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(40%)", opacity: 0 }],
+        in:  [{ transform: "translateX(-40%)", opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
+        origin: "50% 50%",
+      };
+      case "right": return {
+        out: [{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(-40%)", opacity: 0 }],
+        in:  [{ transform: "translateX(40%)", opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
+        origin: "50% 50%",
+      };
     }
-    render();
   }
 
-  function tick(now) {
-    const dt = (now - lastTime) / 1000;
-    lastTime = now;
-    const dx = target.x - x, dy = target.y - y;
-    const dist = Math.hypot(dx, dy);
-    const step = SPEED * dt;
-    if (dist <= step) {
-      x = target.x; y = target.y;
-      target = null;
-      lastTime = null;
-      marker.style.display = "none";
-      render();
+  async function go(dir, origin = "50% 50%") {
+    if (busy) return;
+    const next = linksOf(current)[dir];
+    if (!next) {
+      statusEl.textContent = `Can't ${LABELS[dir]} from here`;
+      scene.animate([{ transform: "translateX(0)" }, { transform: "translateX(-8px)" },
+                     { transform: "translateX(8px)" }, { transform: "translateX(0)" }],
+                    { duration: 250 });
       return;
     }
-    x += (dx / dist) * step;
-    y += (dy / dist) * step;
-    render();
-    requestAnimationFrame(tick);
-  }
-
-  // Click: walk so the avatar's centre ends up where you clicked.
-  stage.addEventListener("click", (e) => {
-    const rect = stage.getBoundingClientRect();
-    const cx = e.clientX - rect.left - stage.clientLeft;
-    const cy = e.clientY - rect.top - stage.clientTop;
-    walkTo(cx - SIZE / 2, cy - SIZE / 2);
-    stage.focus();
-  });
-
-  // Keys: take one step from the current spot in that direction.
-  stage.addEventListener("keydown", (e) => {
-    const dir = KEYS[e.key];
-    if (!dir) return;
-    e.preventDefault();
-    const [mx, my] = MOVES[dir];
-    const fromX = target ? target.x : x;
-    const fromY = target ? target.y : y;
-    walkTo(fromX + mx * STEP, fromY + my * STEP);
-    facing = dir;             // face the key's direction even when blocked by a wall
-    render();
-  });
-
-  async function loadImages() {
-    images = await (await fetch("/api/images")).json();
-    for (const dir of Object.keys(MOVES)) {
-      const thumb = document.getElementById(`thumb-${dir}`);
-      thumb.innerHTML = images[dir] ? `<img src="${imgUrl(dir)}" alt="${dir}">` : "none";
-      // Preload so switching direction is instant.
-      if (images[dir]) new Image().src = imgUrl(dir);
+    busy = true;
+    try {
+      await loadImage(backImg, urlFor(next));
+      const k = keyframes(dir, origin);
+      front.style.transformOrigin = k.origin;
+      backImg.style.transformOrigin = k.origin;
+      backImg.style.zIndex = 1;
+      front.style.zIndex = 0;
+      const opts = { duration: DURATION, easing: "ease-in-out", fill: "forwards" };
+      await Promise.all([front.animate(k.out, opts).finished, backImg.animate(k.in, opts).finished]);
+      // Swap roles: the new photo is now in front; park the old one hidden.
+      front.getAnimations().forEach((a) => a.cancel());
+      backImg.getAnimations().forEach((a) => a.cancel());
+      front.style.opacity = 0;
+      backImg.style.opacity = 1;
+      [front, backImg] = [backImg, front];
+      current = next;
+      history.replaceState(null, "", `#${encodeURIComponent(current)}`);
+      updateUi();
+      preloadNeighbours();
+    } catch (e) {
+      statusEl.textContent = e.message;
+    } finally {
+      busy = false;
     }
-    render();
   }
 
-  loadImages();
-  stage.focus();
+  function preloadNeighbours() {
+    for (const id of Object.values(linksOf(current))) new Image().src = urlFor(id);
+  }
+
+  scene.addEventListener("mousemove", (e) => {
+    if (!tour) return;
+    const dir = regionAt(e.offsetX, e.offsetY);
+    scene.className = linksOf(current)[dir] ? `go-${dir}` : "go-none";
+    scene.title = linksOf(current)[dir] ? LABELS[dir] : "";
+  });
+
+  scene.addEventListener("click", (e) => {
+    if (!tour) return;
+    const dir = regionAt(e.offsetX, e.offsetY);
+    // Walking forward zooms toward the exact spot you clicked.
+    const origin = `${(e.offsetX / scene.clientWidth) * 100}% ${(e.offsetY / scene.clientHeight) * 100}%`;
+    go(dir, origin);
+  });
+
+  for (const dir of ["forward", "back", "left", "right"]) {
+    document.getElementById(`arrow-${dir}`).addEventListener("click", () => { go(dir); scene.focus(); });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    const dir = KEYS[e.key];
+    if (dir && tour) { e.preventDefault(); go(dir); }
+  });
+
+  async function start() {
+    tour = await (await fetch("/api/tour")).json();
+    if (!tour.start || !tour.views[tour.start]) {
+      messageEl.textContent = "No photos loaded yet. Run: python load_photos.py";
+      tour = null;
+      return;
+    }
+    const fromHash = decodeURIComponent(location.hash.slice(1));
+    current = tour.views[fromHash] ? fromHash : tour.start;
+    await loadImage(front, urlFor(current));
+    front.style.opacity = 1;
+    backImg.style.opacity = 0;
+    messageEl.remove();
+    updateUi();
+    preloadNeighbours();
+    scene.focus();
+  }
+
+  start().catch((e) => { messageEl.textContent = `Error: ${e.message}`; });
 </script>
 </body>
 </html>

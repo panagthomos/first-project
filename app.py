@@ -1,24 +1,18 @@
-"""Avatar app: upload a photo per direction, then walk the avatar around.
+"""First-person walk-through: look around and walk between photos.
 
-Photos are stored as BLOBs in a local SQLite database (avatar.db).
+Photos and the map are loaded beforehand into the local SQLite database
+(avatar.db) with load_photos.py. The web app only reads them.
 """
-import sqlite3
-from pathlib import Path
+from flask import Flask, Response, abort, g, jsonify, render_template
 
-from flask import Flask, Response, abort, g, jsonify, redirect, render_template, request, url_for
-
-DIRECTIONS = ("back", "forward", "left", "right")
-ALLOWED_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
-DB_PATH = Path(__file__).with_name("avatar.db")
+from db import connect, init_db
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 MB per upload
 
 
-def get_db() -> sqlite3.Connection:
+def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
+        g.db = connect()
     return g.db
 
 
@@ -29,77 +23,34 @@ def close_db(_exc):
         db.close()
 
 
-def init_db():
-    with sqlite3.connect(DB_PATH) as db:
-        db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS avatar_images (
-                direction  TEXT PRIMARY KEY,
-                mime_type  TEXT NOT NULL,
-                data       BLOB NOT NULL,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-
-
 @app.route("/")
 def index():
-    return render_template("index.html", directions=DIRECTIONS)
+    return render_template("index.html")
 
 
-@app.route("/api/images")
-def list_images():
-    """Which directions have a photo, with a cache-busting version stamp."""
-    rows = get_db().execute("SELECT direction, updated_at FROM avatar_images").fetchall()
-    return jsonify({r["direction"]: r["updated_at"] for r in rows})
+@app.route("/api/tour")
+def tour():
+    """The whole map: start view, and for each view its links and a cache-busting version."""
+    db = get_db()
+    start = db.execute("SELECT value FROM settings WHERE key = 'start'").fetchone()
+    views = {
+        r["id"]: {"version": r["updated_at"], "links": {}}
+        for r in db.execute("SELECT id, updated_at FROM views")
+    }
+    for r in db.execute("SELECT from_view, direction, to_view FROM links"):
+        views[r["from_view"]]["links"][r["direction"]] = r["to_view"]
+    return jsonify({"start": start["value"] if start else None, "views": views})
 
 
-@app.route("/image/<direction>")
-def get_image(direction):
-    if direction not in DIRECTIONS:
-        abort(404)
+@app.route("/view/<view_id>")
+def view_image(view_id):
     row = get_db().execute(
-        "SELECT mime_type, data FROM avatar_images WHERE direction = ?", (direction,)
+        "SELECT mime_type, data FROM views WHERE id = ?", (view_id,)
     ).fetchone()
     if row is None:
         abort(404)
-    return Response(row["data"], mimetype=row["mime_type"])
-
-
-@app.route("/upload/<direction>", methods=["POST"])
-def upload_image(direction):
-    if direction not in DIRECTIONS:
-        abort(404)
-    file = request.files.get("photo")
-    if file is None or file.filename == "":
-        abort(400, "No file uploaded")
-    if file.mimetype not in ALLOWED_TYPES:
-        abort(400, f"Unsupported image type: {file.mimetype}")
-    db = get_db()
-    db.execute(
-        """
-        INSERT INTO avatar_images (direction, mime_type, data, updated_at)
-        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(direction) DO UPDATE SET
-            mime_type = excluded.mime_type,
-            data = excluded.data,
-            updated_at = CURRENT_TIMESTAMP
-        """,
-        (direction, file.mimetype, file.read()),
-    )
-    db.commit()
-    return redirect(url_for("index"))
-
-
-@app.route("/delete/<direction>", methods=["POST"])
-def delete_image(direction):
-    if direction not in DIRECTIONS:
-        abort(404)
-    db = get_db()
-    db.execute("DELETE FROM avatar_images WHERE direction = ?", (direction,))
-    db.commit()
-    return redirect(url_for("index"))
+    return Response(row["data"], mimetype=row["mime_type"],
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 init_db()

@@ -1,0 +1,10 @@
+{
+  "start": "living-1",
+  "views": {
+    "living-1":  { "photo": "IMG_8556.HEIC", "forward": "living-2", "right": "kitchen-1" },
+    "living-2":  { "photo": "IMG_8557.HEIC", "forward": "living-3", "back": "living-1" },
+    "living-3":  { "photo": "IMG_8558.HEIC", "back": "living-2" },
+    "kitchen-1": { "photo": "IMG_8559.HEIC", "forward": "kitchen-2", "left": "living-1" },
+    "kitchen-2": { "photo": "IMG_8561.HEIC", "back": "kitchen-1" }
+  }
+}

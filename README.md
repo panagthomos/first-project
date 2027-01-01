@@ -1,14 +1,27 @@
 # hello tacos panos dora Sofia
 
-## Avatar app
+## Walk-through app
 
-Upload one photo per direction (back, forward, left, right), then walk the avatar around the stage.
-Photos are stored in a local SQLite database (`avatar.db`, created automatically).
+A first-person walk-through of a place built from photos: you see what the person
+sees, and can walk forward/back or turn left/right between photos.
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py
-```
+1. Put the photos in `photos/` and describe how they connect in `tour.json`
+   (each view has a `photo` plus optional `forward`, `back`, `left`, `right` links).
+2. Load them into the local SQLite database (`avatar.db`). HEIC photos are
+   converted to JPEG automatically (needs macOS `sips`):
 
-Open http://127.0.0.1:5000, upload your photos, click the stage, and move with the arrow keys or W/A/S/D.
+   ```bash
+   python3 load_photos.py
+   ```
+
+3. Run the app:
+
+   ```bash
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   .venv/bin/python app.py
+   ```
+
+Open http://127.0.0.1:5000. Click the middle of the photo to walk toward that spot,
+the left/right edges to turn, or the bottom to step back. Arrow keys / W/A/S/D and
+the on-screen arrows work too.
