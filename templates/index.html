@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Avatar</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f6; color: #222; }
+    header { padding: 12px 20px; background: #2d2f48; color: #fff; }
+    main { display: flex; gap: 20px; padding: 20px; flex-wrap: wrap; }
+    #stage {
+      position: relative; width: 640px; height: 480px;
+      background: linear-gradient(#cde7ff, #e8f6e0); border: 2px solid #999;
+      border-radius: 8px; overflow: hidden; outline: none;
+    }
+    #stage:focus { border-color: #4a6cf7; }
+    #avatar {
+      position: absolute; width: 96px; height: 96px;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    #stage { cursor: crosshair; }
+    #marker {
+      position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+      border: 2px solid #4a6cf7; border-radius: 50%; display: none; pointer-events: none;
+    }
+    #avatar img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    #avatar .placeholder {
+      width: 100%; height: 100%; border-radius: 50%; background: #4a6cf7; color: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    #status { margin-top: 8px; font-size: 14px; color: #555; }
+    .panel { background: #fff; border-radius: 8px; padding: 16px; min-width: 320px; }
+    .slot { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eee; }
+    .slot .thumb {
+      width: 64px; height: 64px; background: #eee; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center; font-size: 11px; color: #888;
+    }
+    .slot .thumb img { max-width: 100%; max-height: 100%; }
+    .slot form { display: inline; }
+    .slot strong { display: inline-block; width: 70px; text-transform: capitalize; }
+  </style>
+</head>
+<body>
+  <header><h2 style="margin:0">Avatar</h2></header>
+  <main>
+    <section>
+      <div id="stage" tabindex="0">
+        <div id="marker"></div>
+        <div id="avatar"></div>
+      </div>
+      <div id="status">Click anywhere on the stage to walk there, or use the arrow keys / W/A/S/D.</div>
+    </section>
+
+    <section class="panel">
+      <h3 style="margin-top:0">Direction photos</h3>
+      {% for d in directions %}
+      <div class="slot">
+        <div class="thumb" id="thumb-{{ d }}">none</div>
+        <strong>{{ d }}</strong>
+        <form action="{{ url_for('upload_image', direction=d) }}" method="post" enctype="multipart/form-data">
+          <input type="file" name="photo" accept="image/*" required onchange="this.form.submit()">
+        </form>
+        <form action="{{ url_for('delete_image', direction=d) }}" method="post">
+          <button type="submit">Remove</button>
+        </form>
+      </div>
+      {% endfor %}
+      <p style="font-size:13px;color:#666">
+        Back = moving up (away), Forward = moving down (toward you).
+      </p>
+    </section>
+  </main>
+
+<script>
+  const stage = document.getElementById("stage");
+  const avatar = document.getElementById("avatar");
+  const statusEl = document.getElementById("status");
+  const marker = document.getElementById("marker");
+  const STEP = 32;            // pixels per key press
+  const SPEED = 220;          // pixels per second when walking
+  const SIZE = 96;
+  const KEYS = {
+    ArrowUp: "back", w: "back", W: "back",
+    ArrowDown: "forward", s: "forward", S: "forward",
+    ArrowLeft: "left", a: "left", A: "left",
+    ArrowRight: "right", d: "right", D: "right",
+  };
+  const MOVES = { back: [0, -1], forward: [0, 1], left: [-1, 0], right: [1, 0] };
+
+  let images = {};            // direction -> version stamp
+  let facing = "forward";
+  let x = (stage.clientWidth - SIZE) / 2;
+  let y = (stage.clientHeight - SIZE) / 2;
+
+  function imgUrl(dir) {
+    return `/image/${dir}?v=${encodeURIComponent(images[dir])}`;
+  }
+
+  let shownKey = null;        // which image is currently in the avatar element
+
+  function render() {
+    avatar.style.left = x + "px";
+    avatar.style.top = y + "px";
+    const key = facing + ":" + (images[facing] || "");
+    if (key !== shownKey) {
+      shownKey = key;
+      avatar.innerHTML = images[facing]
+        ? `<img src="${imgUrl(facing)}" alt="${facing}">`
+        : `<div class="placeholder">${facing}</div>`;
+    }
+    statusEl.textContent = `Facing: ${facing}  ·  position (${Math.round(x)}, ${Math.round(y)})`;
+  }
+
+  let target = null;          // {x, y} top-left position the avatar is walking to
+  let lastTime = null;
+
+  const clampX = (v) => Math.max(0, Math.min(stage.clientWidth - SIZE, v));
+  const clampY = (v) => Math.max(0, Math.min(stage.clientHeight - SIZE, v));
+
+  // Pick the photo by the dominant axis of movement.
+  function directionFor(dx, dy) {
+    if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? "left" : "right";
+    return dy < 0 ? "back" : "forward";
+  }
+
+  function walkTo(tx, ty) {
+    tx = clampX(tx);
+    ty = clampY(ty);
+    const dx = tx - x, dy = ty - y;
+    if (dx === 0 && dy === 0) return;
+    facing = directionFor(dx, dy);
+    target = { x: tx, y: ty };
+    marker.style.left = tx + SIZE / 2 + "px";
+    marker.style.top = ty + SIZE / 2 + "px";
+    marker.style.display = "block";
+    if (lastTime === null) {
+      lastTime = performance.now();
+      requestAnimationFrame(tick);
+    }
+    render();
+  }
+
+  function tick(now) {
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+    const dx = target.x - x, dy = target.y - y;
+    const dist = Math.hypot(dx, dy);
+    const step = SPEED * dt;
+    if (dist <= step) {
+      x = target.x; y = target.y;
+      target = null;
+      lastTime = null;
+      marker.style.display = "none";
+      render();
+      return;
+    }
+    x += (dx / dist) * step;
+    y += (dy / dist) * step;
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  // Click: walk so the avatar's centre ends up where you clicked.
+  stage.addEventListener("click", (e) => {
+    const rect = stage.getBoundingClientRect();
+    const cx = e.clientX - rect.left - stage.clientLeft;
+    const cy = e.clientY - rect.top - stage.clientTop;
+    walkTo(cx - SIZE / 2, cy - SIZE / 2);
+    stage.focus();
+  });
+
+  // Keys: take one step from the current spot in that direction.
+  stage.addEventListener("keydown", (e) => {
+    const dir = KEYS[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const [mx, my] = MOVES[dir];
+    const fromX = target ? target.x : x;
+    const fromY = target ? target.y : y;
+    walkTo(fromX + mx * STEP, fromY + my * STEP);
+    facing = dir;             // face the key's direction even when blocked by a wall
+    render();
+  });
+
+  async function loadImages() {
+    images = await (await fetch("/api/images")).json();
+    for (const dir of Object.keys(MOVES)) {
+      const thumb = document.getElementById(`thumb-${dir}`);
+      thumb.innerHTML = images[dir] ? `<img src="${imgUrl(dir)}" alt="${dir}">` : "none";
+      // Preload so switching direction is instant.
+      if (images[dir]) new Image().src = imgUrl(dir);
+    }
+    render();
+  }
+
+  loadImages();
+  stage.focus();
+</script>
+</body>
+</html>
