@@ -11,7 +11,8 @@ The map lives in tour.json (next to this script):
     }
 
 Each view is one photo from the photos folder. "forward"/"back" step to another
-spot, "left"/"right" turn to face another way. Then run:
+spot, "left"/"right" turn to face another way, and "forward-left", "forward-right",
+"back-left" and "back-right" step diagonally. Then run:
 
     python load_photos.py              # uses photos/ and tour.json
     python load_photos.py --photos other/ --tour other.json

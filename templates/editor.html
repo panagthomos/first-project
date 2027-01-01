@@ -36,7 +36,7 @@
     /* The chosen photo, with the four moves around it. */
     #cross { display: grid; gap: 12px; align-items: center; justify-items: center;
              grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) minmax(96px, 150px);
-             grid-template-areas: ". forward ." "left here right" ". back ."; }
+             grid-template-areas: "forward-left forward forward-right" "left here right" "back-left back back-right"; }
     #here { grid-area: here; width: 100%; text-align: center; }
     #here img { width: 100%; height: 36vh; object-fit: contain; background: #000; border-radius: 8px; }
     #tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
@@ -113,7 +113,9 @@
     <section>
       <p id="hint" aria-live="polite"></p>
       <div id="cross">
+        <div class="slot" data-dir="forward-left" style="grid-area: forward-left"></div>
         <div class="slot" data-dir="forward" style="grid-area: forward"></div>
+        <div class="slot" data-dir="forward-right" style="grid-area: forward-right"></div>
         <div class="slot" data-dir="left" style="grid-area: left"></div>
         <div id="here">
           <img id="here-img" alt="">
@@ -124,7 +126,9 @@
           </div>
         </div>
         <div class="slot" data-dir="right" style="grid-area: right"></div>
+        <div class="slot" data-dir="back-left" style="grid-area: back-left"></div>
         <div class="slot" data-dir="back" style="grid-area: back"></div>
+        <div class="slot" data-dir="back-right" style="grid-area: back-right"></div>
       </div>
       <p><label><input type="checkbox" id="both" checked> Connect the way back too</label></p>
     </section>
@@ -138,12 +142,21 @@
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const DIRS = ["forward", "back", "left", "right"];
-  const OPPOSITE = { forward: "back", back: "forward", left: "right", right: "left" };
-  const ARROW = { forward: "↑", back: "↓", left: "←", right: "→" };
-  const STEP = { forward: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
-  const MOVE = { forward: "walk forward", back: "step back", left: "turn left", right: "turn right" };
-  const SLOT = { forward: "Forward", back: "Back", left: "Left", right: "Right" };
+  const DIRS = ["forward", "back", "left", "right",
+                "forward-left", "forward-right", "back-left", "back-right"];
+  const OPPOSITE = { forward: "back", back: "forward", left: "right", right: "left",
+    "forward-left": "back-right", "back-right": "forward-left",
+    "forward-right": "back-left", "back-left": "forward-right" };
+  const ARROW = { forward: "↑", back: "↓", left: "←", right: "→",
+    "forward-left": "↖", "forward-right": "↗", "back-left": "↙", "back-right": "↘" };
+  const STEP = { forward: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0],
+    "forward-left": [-1, -1], "forward-right": [1, -1], "back-left": [-1, 1], "back-right": [1, 1] };
+  const MOVE = { forward: "walk forward", back: "step back", left: "turn left", right: "turn right",
+    "forward-left": "walk diagonally forward to the left", "forward-right": "walk diagonally forward to the right",
+    "back-left": "step diagonally back to the left", "back-right": "step diagonally back to the right" };
+  const SLOT = { forward: "Forward", back: "Back", left: "Left", right: "Right",
+    "forward-left": "Forward left", "forward-right": "Forward right",
+    "back-left": "Back left", "back-right": "Back right" };
 
   let views = new Map();     // id -> {id, photo, version, links}
   let start = null;

@@ -18,6 +18,8 @@
     #scene.go-back    { cursor: s-resize; }
     #scene.go-left    { cursor: w-resize; }
     #scene.go-right   { cursor: e-resize; }
+    #scene.go-forward-left, #scene.go-back-right { cursor: nwse-resize; }
+    #scene.go-forward-right, #scene.go-back-left { cursor: nesw-resize; }
     #scene.go-none    { cursor: not-allowed; }
 
     .arrow {
@@ -34,6 +36,15 @@
     #arrow-right   { right: 24px; top: 50%; transform: translateY(-50%); }
     #arrow-forward { left: 50%; top: 24px;  transform: translateX(-50%); }
     #arrow-back    { left: 50%; bottom: 24px; transform: translateX(-50%); }
+
+    /* The diagonal arrows sit either side of the forward and back ones. */
+    #arrow-forward-left, #arrow-back-left   { left: calc(50% - var(--spread)); transform: translateX(-50%); }
+    #arrow-forward-right, #arrow-back-right { left: calc(50% + var(--spread)); transform: translateX(-50%); }
+    #arrow-forward-left, #arrow-forward-right { top: 24px; }
+    #arrow-back-left, #arrow-back-right { bottom: 24px; }
+    body { --spread: clamp(76px, 17vw, 260px); }
+    /* On smaller screens, lift the back arrows clear of the room name and links. */
+    @media (max-width: 900px) { #arrow-back, #arrow-back-left, #arrow-back-right { bottom: 104px; } }
 
     /* Dark edges keep the lettering readable over bright photos. */
     body::after { content: ""; position: fixed; inset: auto 0 0; height: 150px; z-index: 1; pointer-events: none;
@@ -65,6 +76,10 @@
   <button class="arrow" id="arrow-back"    title="Step back (↓ or S)" aria-label="Step back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button>
   <button class="arrow" id="arrow-left"    title="Turn left (← or A)" aria-label="Turn left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
   <button class="arrow" id="arrow-right"   title="Turn right (→ or D)" aria-label="Turn right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+  <button class="arrow" id="arrow-forward-left" title="Walk diagonally forward to the left (Q)" aria-label="Walk diagonally forward to the left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 16 8 8M8 14V8h6"/></svg></button>
+  <button class="arrow" id="arrow-forward-right" title="Walk diagonally forward to the right (E)" aria-label="Walk diagonally forward to the right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 16 8-8M10 8h6v6"/></svg></button>
+  <button class="arrow" id="arrow-back-left" title="Step diagonally back to the left (Z)" aria-label="Step diagonally back to the left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8l-8 8M8 10v6h6"/></svg></button>
+  <button class="arrow" id="arrow-back-right" title="Step diagonally back to the right (C)" aria-label="Step diagonally back to the right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8 8 8M10 16h6v-6"/></svg></button>
   <div id="status"><div id="place"></div><div id="note" role="status"></div></div>
   <nav id="links">
     <a href="/">Front door</a>
@@ -77,13 +92,19 @@
   const noteEl = document.getElementById("note");
   const messageEl = document.getElementById("message");
   const DURATION = 450;   // ms per transition
+  const DIRS = ["forward", "back", "left", "right",
+                "forward-left", "forward-right", "back-left", "back-right"];
+  // Physical keys, so these also work with a Greek keyboard layout.
   const KEYS = {
-    ArrowUp: "forward", w: "forward", W: "forward",
-    ArrowDown: "back", s: "back", S: "back",
-    ArrowLeft: "left", a: "left", A: "left",
-    ArrowRight: "right", d: "right", D: "right",
+    ArrowUp: "forward", KeyW: "forward", ArrowDown: "back", KeyS: "back",
+    ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+    KeyQ: "forward-left", KeyE: "forward-right", KeyZ: "back-left", KeyC: "back-right",
   };
-  const LABELS = { forward: "walk forward", back: "step back", left: "turn left", right: "turn right" };
+  const LABELS = {
+    forward: "walk forward", back: "step back", left: "turn left", right: "turn right",
+    "forward-left": "walk diagonally forward to the left", "forward-right": "walk diagonally forward to the right",
+    "back-left": "step diagonally back to the left", "back-right": "step diagonally back to the right",
+  };
 
   let tour = null;
   let current = null;                    // id of the view being shown
@@ -94,14 +115,16 @@
   const urlFor = (id) => `/view/${encodeURIComponent(id)}?v=${encodeURIComponent(tour.views[id].version)}`;
   const linksOf = (id) => tour.views[id].links;
 
-  // Which move a click at (x, y) inside the scene means: edges turn,
-  // bottom strip steps back, everywhere else walks forward.
+  // Which move a click at (x, y) inside the scene means: corners go diagonally,
+  // edges turn, the bottom strip steps back, everywhere else walks forward.
+  // A corner with no diagonal photo acts like the edge it is on.
   function regionAt(x, y) {
     const w = scene.clientWidth, h = scene.clientHeight;
-    if (x < w * 0.22) return "left";
-    if (x > w * 0.78) return "right";
-    if (y > h * 0.82) return "back";
-    return "forward";
+    const side = x < w * 0.22 ? "left" : x > w * 0.78 ? "right" : "";
+    const end = y < h * 0.25 ? "forward" : y > h * 0.75 ? "back" : "";
+    if (side && end && linksOf(current)[`${end}-${side}`]) return `${end}-${side}`;
+    if (side) return side;
+    return y > h * 0.82 ? "back" : "forward";
   }
 
   // "living-2" is shown as "Living room". Camera names like IMG_8556 aren't shown.
@@ -116,7 +139,7 @@
   function updateUi() {
     document.getElementById("edit-link").href = `/editor#${encodeURIComponent(current)}`;
     const links = linksOf(current);
-    for (const dir of ["forward", "back", "left", "right"]) {
+    for (const dir of DIRS) {
       document.getElementById(`arrow-${dir}`).hidden = !links[dir];
     }
     document.getElementById("place").textContent = roomName(current);
@@ -144,6 +167,15 @@
         in:  [{ transform: "scale(1.3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }],
         origin: "50% 50%",
       };
+      case "forward-left": case "forward-right": case "back-left": case "back-right": {
+        const away = dir.endsWith("left") ? 1 : -1;      // the scene slides the other way
+        const [out, from] = dir.startsWith("forward") ? [1.45, 0.9] : [0.8, 1.25];
+        return {
+          out: [{ transform: "none", opacity: 1 }, { transform: `translateX(${away * 25}%) scale(${out})`, opacity: 0 }],
+          in:  [{ transform: `translateX(${away * -25}%) scale(${from})`, opacity: 0 }, { transform: "none", opacity: 1 }],
+          origin: "50% 50%",
+        };
+      }
       case "left": return {   // turning left: the scene slides to the right
         out: [{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(40%)", opacity: 0 }],
         in:  [{ transform: "translateX(-40%)", opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
@@ -213,13 +245,27 @@
     go(dir, origin);
   });
 
-  for (const dir of ["forward", "back", "left", "right"]) {
+  for (const dir of DIRS) {
     document.getElementById(`arrow-${dir}`).addEventListener("click", () => { go(dir); scene.focus(); });
   }
 
+  // Two keys pressed together, such as up and right, make a diagonal move.
+  // Wait a moment after the first key to see whether a second one follows.
+  let chord = null;
   document.addEventListener("keydown", (e) => {
-    const dir = KEYS[e.key];
-    if (dir && tour) { e.preventDefault(); go(dir); }
+    const dir = KEYS[e.code];
+    if (!dir || !tour || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    if (chord) { chord.add(dir); return; }
+    if (busy) return;
+    chord = new Set([dir]);
+    setTimeout(() => {
+      const keys = chord;
+      chord = null;
+      const end = ["forward", "back"].find((d) => keys.has(d));
+      const side = ["left", "right"].find((d) => keys.has(d));
+      go(end && side ? `${end}-${side}` : dir);
+    }, 70);
   });
 
   async function start() {
