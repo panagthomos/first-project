@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Welcome to our home</title>
   <style>
-    :root { --wall: #f1f4f6; --ink: #17324a; --door: #1f5d94; --door-dark: #174a78; --floor: #c9cfd2; }
+    :root { --wall: #f1f4f6; --ink: #17324a; --door: #1d6b43; --door-dark: #134d2f; --floor: #c9cfd2; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; min-height: 100svh; overflow-x: hidden; color: var(--ink);
            font: 18px/1.5 system-ui, sans-serif;
@@ -13,7 +13,7 @@
            background: linear-gradient(var(--wall) calc(100% - 12vh), #aeb7bc calc(100% - 12vh),
                        #aeb7bc calc(100% - 12vh + 3px), var(--floor) calc(100% - 12vh + 3px)); }
     main { min-height: 100vh; min-height: 100svh; max-width: 1160px; margin: auto; padding: 0 40px;
-           display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 72px; }
+           display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 48px; }
     #text { align-self: center; padding: 40px 0 calc(12vh + 24px); }
     h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; text-wrap: balance;
          font-size: clamp(42px, 6vw, 78px); line-height: 1.05; margin: 0 0 20px; }
@@ -31,8 +31,17 @@
     #rooms img { display: block; width: 116px; height: 84px; object-fit: cover; border-radius: 4px; margin-bottom: 4px; }
     #rooms a:hover { text-decoration: underline; }
 
+    /* The Christmas tree, with lights that take turns to glow. */
+    #tree { flex: none; height: min(50vh, 440px); margin-bottom: -18px; }
+    #tree .light { animation: glow 3s ease-in-out infinite; }
+    #tree .light:nth-of-type(3n) { animation-delay: -1s; }
+    #tree .light:nth-of-type(3n + 1) { animation-delay: -2s; }
+    @keyframes glow { 50% { opacity: 0.35; } }
+    .entering #tree { opacity: 0; transition: opacity 0.4s; }
+
     /* The door. It stands ajar, opens a little on hover and fully on entering. */
-    #door { align-self: end; margin-bottom: 12vh; display: block; position: relative;
+    #front { align-self: end; margin-bottom: 12vh; display: flex; align-items: flex-end; gap: 14px; }
+    #door { flex: none; display: block; position: relative;
             height: min(72vh, 640px); aspect-ratio: 1 / 2; perspective: 1400px;
             border: 14px solid #fff; border-bottom: 0; background: #0d1a25;
             box-shadow: 0 0 0 1px #cfd6da, 0 10px 30px rgb(23 50 74 / 0.18); }
@@ -52,13 +61,15 @@
     body::after { content: ""; position: fixed; inset: 0; background: #111; opacity: 0; pointer-events: none; z-index: 3; }
     .entering::after { opacity: 1; transition: opacity 0.5s 0.85s; }
 
-    @media (max-width: 760px) {
+    @media (max-width: 1040px) {
       main { grid-template-columns: minmax(0, 1fr); padding: 0 22px; }
       #text { padding: 36px 0 28px; }
       #rooms { margin-top: 30px; }
-      #door { justify-self: center; height: 52vh; }
+      #front { justify-self: center; gap: 8px; }
+      #door { height: min(52vh, 400px); }
+      #tree { height: min(34vh, 250px); }
     }
-    @media (prefers-reduced-motion: reduce) { #leaf { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { #leaf { transition: none; } #tree .light { animation: none; } }
   </style>
 </head>
 <body>
@@ -87,10 +98,48 @@
       {% endif %}
     </div>
 
-    <a id="door" href="{{ enter }}" tabindex="-1" aria-hidden="true">
-      {% if start %}<img src="{{ photo(start) }}" alt="">{% endif %}
-      <span id="leaf"><i></i><i></i><b></b></span>
-    </a>
+    <div id="front">
+      <a id="door" href="{{ enter }}" tabindex="-1" aria-hidden="true">
+        {% if start %}<img src="{{ photo(start) }}" alt="">{% endif %}
+        <span id="leaf"><i></i><i></i><b></b></span>
+      </a>
+      <svg id="tree" viewBox="0 0 200 360" aria-hidden="true">
+        <path d="M90 300h20v30H90z" fill="#6b4a2f"/>
+        <path d="M66 318h68l-8 40H74z" fill="#b5322f"/><path d="M62 312h76v12H62z" fill="#d23b3b"/>
+        <path d="M100 150 184 292Q170 306 156 298 142 312 128 302 114 314 100 304 86 314 72 302 58 312 44 298 30 306 16 292Z" fill="#14563a"/>
+        <path d="M100 90 166 222Q154 234 143 227 132 238 121 230 110 240 100 232 90 240 79 230 68 238 57 227 46 234 34 222Z" fill="#1b6e49"/>
+        <path d="M100 38 148 152Q138 163 129 157 119 167 110 160 104 166 100 162 96 166 90 160 81 167 71 157 62 163 52 152Z" fill="#258a5c"/>
+        <path d="m100 10 7.6 16.5 18 2.2-13.300 12.300 3.500 17.800L100 50l-15.800 8.800 3.500-17.800-13.300-12.300 18-2.200Z" fill="#f2c443"/>
+        <circle cx="88" cy="104" r="6.5" fill="#d23b3b"/>
+        <circle cx="116" cy="106" r="6.5" fill="#e7b73c"/>
+        <circle cx="72" cy="148" r="6.5" fill="#e7b73c"/>
+        <circle cx="128" cy="152" r="6.5" fill="#d23b3b"/>
+        <circle cx="82" cy="186" r="6.5" fill="#d23b3b"/>
+        <circle cx="124" cy="192" r="6.5" fill="#e7b73c"/>
+        <circle cx="56" cy="214" r="6.5" fill="#e7b73c"/>
+        <circle cx="146" cy="222" r="6.5" fill="#d23b3b"/>
+        <circle cx="38" cy="276" r="6.5" fill="#d23b3b"/>
+        <circle cx="98" cy="266" r="6.5" fill="#e7b73c"/>
+        <circle cx="164" cy="282" r="6.5" fill="#e7b73c"/>
+        <circle cx="122" cy="272" r="6.5" fill="#d23b3b"/>
+        <circle class="light" cx="100" cy="92" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="78" cy="116" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="122" cy="124" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="96" cy="140" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="62" cy="176" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="104" cy="172" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="142" cy="186" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="84" cy="206" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="122" cy="214" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="44" cy="244" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="80" cy="252" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="118" cy="244" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="158" cy="254" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="64" cy="284" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="102" cy="288" r="3" fill="#fff3b8"/>
+        <circle class="light" cx="140" cy="282" r="3" fill="#fff3b8"/>
+      </svg>
+    </div>
   </main>
 
   {% if start %}
