@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walk-through</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
   <style>
-    html, body { margin: 0; height: 100%; background: #111; color: #eee;
-                 font-family: system-ui, sans-serif; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: #0f0b0a; color: #f8efe2;
+                 font-family: Commissioner, system-ui, sans-serif; overflow: hidden; }
     #scene { position: fixed; inset: 0; outline: none; user-select: none; }
     #scene img {
       position: absolute; inset: 0; width: 100%; height: 100%;
@@ -20,27 +21,33 @@
     #scene.go-none    { cursor: not-allowed; }
 
     .arrow {
-      position: fixed; z-index: 2; border: none; border-radius: 50%;
-      width: 56px; height: 56px; font-size: 26px; line-height: 56px; padding: 0;
-      background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer;
-      transition: background 0.15s, opacity 0.2s;
+      position: fixed; z-index: 2; border: 1px solid rgb(248 239 226 / 0.55); border-radius: 50%;
+      width: 54px; height: 54px; padding: 0; display: grid; place-items: center;
+      background: rgb(15 11 10 / 0.55); color: #f8efe2; cursor: pointer; transition: background 0.2s, color 0.2s;
     }
-    .arrow:hover { background: rgba(74, 108, 247, 0.85); }
+    .arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8;
+                 stroke-linecap: round; stroke-linejoin: round; }
+    .arrow:hover { background: #f8efe2; color: #3c070d; }
     .arrow[hidden] { display: none; }
-    #arrow-left    { left: 16px;  top: 50%; transform: translateY(-50%); }
-    #arrow-right   { right: 16px; top: 50%; transform: translateY(-50%); }
-    #arrow-forward { left: 50%; top: 16px;  transform: translateX(-50%); }
-    #arrow-back    { left: 50%; bottom: 16px; transform: translateX(-50%); }
+    :focus-visible { outline: 2px solid #d5a856; outline-offset: 3px; }
+    #arrow-left    { left: 24px;  top: 50%; transform: translateY(-50%); }
+    #arrow-right   { right: 24px; top: 50%; transform: translateY(-50%); }
+    #arrow-forward { left: 50%; top: 24px;  transform: translateX(-50%); }
+    #arrow-back    { left: 50%; bottom: 24px; transform: translateX(-50%); }
 
-    #status {
-      position: fixed; left: 16px; bottom: 16px; z-index: 2; font-size: 13px;
-      background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
-    }
-    #links { position: fixed; right: 16px; bottom: 16px; z-index: 2; display: flex; gap: 8px; }
-    #links a {
-      font-size: 13px;
-      background: rgba(0, 0, 0, 0.5); padding: 6px 10px; border-radius: 6px;
-      color: #fff;
+    /* Dark edges keep the lettering readable over bright photos. */
+    body::after { content: ""; position: fixed; inset: auto 0 0; height: 150px; z-index: 1; pointer-events: none;
+                  background: linear-gradient(transparent, rgb(15 11 10 / 0.8)); }
+    #status { position: fixed; left: 28px; bottom: 24px; z-index: 2; }
+    #place { font: 32px/1.15 "GFS Didot", Georgia, serif; }
+    #note:not(:empty) { margin-top: 4px; font-size: 15px; }
+    #links { position: fixed; right: 28px; bottom: 26px; z-index: 2; display: flex; gap: 22px; }
+    #links a { font-size: 15px; color: #f8efe2; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+    @media (max-width: 600px) {
+      #status { left: 18px; bottom: 18px; max-width: 36vw; }
+      #place { font-size: 24px; }
+      #links { right: 18px; bottom: 18px; flex-direction: column; gap: 6px; text-align: right; }
+      #arrow-left { left: 12px; } #arrow-right { right: 12px; }
     }
     #message a { color: #9db1ff; margin-left: 0.3em; }
     #message {
@@ -54,11 +61,11 @@
     <img id="img-a" alt="">
     <img id="img-b" alt="">
   </div>
-  <button class="arrow" id="arrow-forward" title="Walk forward (↑ / W)" hidden>↑</button>
-  <button class="arrow" id="arrow-back"    title="Step back (↓ / S)" hidden>↓</button>
-  <button class="arrow" id="arrow-left"    title="Turn left (← / A)" hidden>←</button>
-  <button class="arrow" id="arrow-right"   title="Turn right (→ / D)" hidden>→</button>
-  <div id="status"></div>
+  <button class="arrow" id="arrow-forward" title="Walk forward (↑ or W)" aria-label="Walk forward" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button>
+  <button class="arrow" id="arrow-back"    title="Step back (↓ or S)" aria-label="Step back" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button>
+  <button class="arrow" id="arrow-left"    title="Turn left (← or A)" aria-label="Turn left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+  <button class="arrow" id="arrow-right"   title="Turn right (→ or D)" aria-label="Turn right" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+  <div id="status"><div id="place"></div><div id="note" role="status"></div></div>
   <nav id="links">
     <a href="/">Front door</a>
     <a id="edit-link" href="/editor">Edit map</a>
@@ -67,7 +74,7 @@
 
 <script>
   const scene = document.getElementById("scene");
-  const statusEl = document.getElementById("status");
+  const noteEl = document.getElementById("note");
   const messageEl = document.getElementById("message");
   const DURATION = 450;   // ms per transition
   const KEYS = {
@@ -97,14 +104,22 @@
     return "forward";
   }
 
+  // "living-2" is shown as "Living". Camera names like IMG_8556 aren't shown.
+  function roomName(id) {
+    const room = id.replace(/[\s_-]*\d+$/, "").trim();
+    if (!room || /^(img|dsc[fn]?|pxl|photo|image)([\s_-].*)?$/i.test(room)) return "";
+    const text = room.replace(/[_-]+/g, " ");
+    return text[0].toUpperCase() + text.slice(1);
+  }
+
   function updateUi() {
     document.getElementById("edit-link").href = `/editor#${encodeURIComponent(current)}`;
     const links = linksOf(current);
     for (const dir of ["forward", "back", "left", "right"]) {
       document.getElementById(`arrow-${dir}`).hidden = !links[dir];
     }
-    const options = Object.keys(links).map((d) => LABELS[d]).join(", ") || "nowhere to go";
-    statusEl.textContent = `${current}  ·  you can ${options}`;
+    document.getElementById("place").textContent = roomName(current);
+    noteEl.textContent = "";
   }
 
   function loadImage(img, src) {
@@ -145,7 +160,7 @@
     if (busy) return;
     const next = linksOf(current)[dir];
     if (!next) {
-      statusEl.textContent = `Can't ${LABELS[dir]} from here`;
+      noteEl.textContent = `You can't ${LABELS[dir]} from here.`;
       scene.animate([{ transform: "translateX(0)" }, { transform: "translateX(-8px)" },
                      { transform: "translateX(8px)" }, { transform: "translateX(0)" }],
                     { duration: 250 });
@@ -172,7 +187,7 @@
       updateUi();
       preloadNeighbours();
     } catch (e) {
-      statusEl.textContent = e.message;
+      noteEl.textContent = e.message;
     } finally {
       busy = false;
     }

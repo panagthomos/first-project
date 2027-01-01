@@ -1,0 +1,8 @@
+/* Kept in the project so the pages look the same offline. Latin and Greek. */
+@font-face { font-family: "GFS Didot"; font-display: swap; src: url("fonts/gfs-didot-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "GFS Didot"; font-display: swap; src: url("fonts/gfs-didot-greek-400-normal.woff2") format("woff2");
+             unicode-range: U+370-3FF; }
+@font-face { font-family: "Commissioner"; font-weight: 100 900; font-display: swap;
+             src: url("fonts/commissioner-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Commissioner"; font-weight: 100 900; font-display: swap;
+             src: url("fonts/commissioner-greek-wght-normal.woff2") format("woff2"); unicode-range: U+370-3FF; }
